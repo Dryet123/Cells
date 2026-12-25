@@ -7,28 +7,7 @@ namespace Cells.Core;
 // Polls every provider on a background thread and keeps the remembered device list.
 public sealed class DeviceMonitor : IDisposable
 {
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
-    public static IProvider[] CreateProviders() =>
-    [
-        new SystemBattery(),
-        new PlayStation(),
-        new Logitech(),
-        new Razer(),
-        new RazerHeadsets(),
-        new SteelSeries(),
-        new Corsair(),
-        new HyperX(),
-        new Glorious(),
-        new Mchose(),
-        new Compx(),
-        new Bluetooth(),
-        new AirPods(),
-        new XboxPads(),
-        new GenericHid(),
-    ];
-
-    readonly IProvider[] providers = CreateProviders();
+    readonly IProvider[] providers = ProviderSet.Create();
     readonly List<Device> devices;
     readonly AutoResetEvent wake = new(false);
     readonly Thread thread;
@@ -37,6 +16,9 @@ public sealed class DeviceMonitor : IDisposable
     public TimeSpan Interval { get; set; } = TimeSpan.FromSeconds(60);
     public DateTime LastPoll { get; private set; }
 
+    // How many devices the last poll recognised but had no permission to open (Linux without the udev rule).
+    public int Blocked { get; private set; }
+
     // Raised on the polling thread with a copy of the list.
     public event Action<List<Device>>? Updated;
 
@@ -44,7 +26,7 @@ public sealed class DeviceMonitor : IDisposable
     {
         devices = Load();
         thread = new Thread(Loop) { IsBackground = true, Name = "Cells poll" };
-        thread.SetApartmentState(ApartmentState.MTA);
+        if (OperatingSystem.IsWindows()) thread.SetApartmentState(ApartmentState.MTA);
     }
 
     public void Start() => thread.Start();
@@ -120,6 +102,7 @@ public sealed class DeviceMonitor : IDisposable
             foreach (var d in devices.Where(d => !seen.Contains(d.Key))) d.Online = false;
         }
         LastPoll = now;
+        Blocked = ctx.Blocked.Count;
         Save();
         Updated?.Invoke(Snapshot());
     }
@@ -135,7 +118,7 @@ public sealed class DeviceMonitor : IDisposable
         try
         {
             if (File.Exists(AppPaths.Devices))
-                return JsonSerializer.Deserialize<List<Device>>(File.ReadAllText(AppPaths.Devices)) ?? [];
+                return JsonSerializer.Deserialize(File.ReadAllText(AppPaths.Devices), CellsJson.Default.ListDevice) ?? [];
         }
         catch (Exception ex) { Log.Error(ex); }
         return [];
@@ -146,7 +129,7 @@ public sealed class DeviceMonitor : IDisposable
         try
         {
             string text;
-            lock (devices) text = JsonSerializer.Serialize(devices, Json);
+            lock (devices) text = JsonSerializer.Serialize(devices, CellsJson.Default.ListDevice);
             var tmp = AppPaths.Devices + ".tmp";
             File.WriteAllText(tmp, text);
             File.Move(tmp, AppPaths.Devices, true);

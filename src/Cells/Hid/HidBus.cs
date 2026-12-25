@@ -5,31 +5,6 @@ using Cells.Core;
 
 namespace Cells.Hid;
 
-// One HID top-level collection. A physical device usually exposes several; Group ties them together.
-public sealed class HidInfo
-{
-    public required string Path { get; init; }
-    public ushort Vid { get; init; }
-    public ushort Pid { get; init; }
-    public ushort UsagePage { get; init; }
-    public ushort Usage { get; init; }
-    public int InLen { get; init; }
-    public int OutLen { get; init; }
-    public int FeatLen { get; init; }
-    public string Product { get; init; } = "";
-    public string Serial { get; init; } = "";
-    public int Interface { get; init; } = -1;
-    public string Group { get; init; } = "";
-
-    public bool Bluetooth => Path.Contains("{00001124-", StringComparison.OrdinalIgnoreCase)
-                             || Path.Contains("{00001812-", StringComparison.OrdinalIgnoreCase);
-
-    public bool IsVendor => UsagePage >= 0xFF00;
-
-    public override string ToString() =>
-        $"{Vid:X4}:{Pid:X4} mi{Interface:00} {UsagePage:X4}:{Usage:X4} in{InLen} out{OutLen} feat{FeatLen} \"{Product}\"{(Bluetooth ? " bt" : "")}";
-}
-
 public static partial class HidBus
 {
     static readonly Dictionary<string, HidInfo?> cache = new(StringComparer.OrdinalIgnoreCase);
@@ -81,6 +56,7 @@ public static partial class HidBus
                 InLen = caps.InputReportByteLength,
                 OutLen = caps.OutputReportByteLength,
                 FeatLen = caps.FeatureReportByteLength,
+                Bluetooth = path.Contains("{00001124-", StringComparison.OrdinalIgnoreCase) || path.Contains("{00001812-", StringComparison.OrdinalIgnoreCase),
                 Product = Text(h, HidNative.HidD_GetProductString),
                 Serial = Text(h, HidNative.HidD_GetSerialNumberString),
                 Interface = match.Success ? Convert.ToInt32(match.Groups[1].Value, 16) : -1,

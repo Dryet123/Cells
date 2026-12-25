@@ -25,6 +25,12 @@ public sealed class PollContext(List<HidInfo> hid)
     public void Claim(HidInfo info) => claimed.Add(info.Group);
     public bool IsClaimed(HidInfo info) => claimed.Contains(info.Group);
 
+    // True when a vendor protocol owns the device and could actually open it.
+    public bool IsHandled(string group) => claimed.Contains(group) && Hid.Any(h => h.Group == group && h.Accessible);
+
+    // Devices a vendor protocol knows how to read but isn't allowed to open.
+    public HashSet<string> Blocked { get; } = [];
+
     // The first reachable reading for a key wins: vendor protocols run before the generic sources.
     public void Add(Reading r)
     {

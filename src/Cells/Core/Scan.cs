@@ -11,15 +11,15 @@ public static class Scan
     public static string Run()
     {
         var sb = new StringBuilder();
-        sb.AppendLine($"Cells {Installer.Short(Installer.CurrentVersion)} device scan, {DateTime.Now:yyyy-MM-dd HH:mm}");
+        sb.AppendLine($"Cells {AppPaths.Version} device scan, {DateTime.Now:yyyy-MM-dd HH:mm}");
         sb.AppendLine();
         var hid = HidBus.List();
         sb.AppendLine("HID collections");
         foreach (var h in hid.OrderBy(h => h.Vid).ThenBy(h => h.Pid).ThenBy(h => h.Interface).ThenBy(h => h.UsagePage))
-            sb.AppendLine("  " + h);
+            sb.AppendLine("  " + h + (h.Accessible ? "" : " no access"));
 
         var ctx = new PollContext(hid) { Tracing = true };
-        foreach (var provider in DeviceMonitor.CreateProviders())
+        foreach (var provider in ProviderSet.Create())
         {
             ctx.Note(provider.Name);
             var watch = Stopwatch.StartNew();

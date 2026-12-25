@@ -4,8 +4,6 @@ namespace Cells.Core;
 
 public sealed class Settings
 {
-    static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
-
     public bool ShowWidget { get; set; } = true;
     public double? WidgetLeft { get; set; }
     public double? WidgetTop { get; set; }
@@ -30,7 +28,7 @@ public sealed class Settings
         try
         {
             if (File.Exists(AppPaths.Settings))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(AppPaths.Settings)) ?? new();
+                return JsonSerializer.Deserialize(File.ReadAllText(AppPaths.Settings), CellsJson.Default.Settings) ?? new();
         }
         catch (Exception ex) { Log.Error(ex); }
         return new();
@@ -41,7 +39,7 @@ public sealed class Settings
         try
         {
             var tmp = AppPaths.Settings + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, CellsJson.Default.Settings));
             File.Move(tmp, AppPaths.Settings, true);
         }
         catch (Exception ex) { Log.Error(ex); }

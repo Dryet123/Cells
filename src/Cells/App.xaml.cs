@@ -21,7 +21,7 @@ public partial class App : Application
     readonly DispatcherTimer refreshSoon = new() { Interval = TimeSpan.FromSeconds(2) };
     readonly DispatcherTimer clock = new() { Interval = TimeSpan.FromSeconds(30) };
     readonly DispatcherTimer trimSoon = new() { Interval = TimeSpan.FromSeconds(3) };
-    readonly HashSet<string> lowNotified = [], fullNotified = [];
+    readonly Alerts alerts = new();
     bool exiting;
 
     Theme Theme => Theme.Named(settings.Theme);
@@ -185,7 +185,7 @@ public partial class App : Application
     void Apply(List<Device> list)
     {
         devices = list;
-        Alerts();
+        alerts.Check(devices, settings, tray.Notify);
         Render();
         TrimSoon();
     }
@@ -265,24 +265,6 @@ public partial class App : Application
         return new System.Drawing.Icon(stream, Forms.SystemInformation.SmallIconSize);
     }
 
-    void Alerts()
-    {
-        foreach (var d in devices.Where(d => d.Online && d.HasLevel && !settings.Hidden.Contains(d.Key)))
-        {
-            var name = settings.NameOf(d);
-            if (settings.LowAlert > 0 && !d.Charging && d.Level <= settings.LowAlert)
-            {
-                if (lowNotified.Add(d.Key)) tray.Notify($"{name} is low", $"{d.Level}% left. Time to charge it.");
-            }
-            else if (d.Charging || d.Level > settings.LowAlert + 5) lowNotified.Remove(d.Key);
-
-            if (settings.FullAlert && d.Charging && d.Level >= 100)
-            {
-                if (fullNotified.Add(d.Key)) tray.Notify($"{name} is charged", "It can be unplugged.");
-            }
-            else if (!d.Charging || d.Level < 95) fullNotified.Remove(d.Key);
-        }
-    }
 
     void PlaceWidget()
     {

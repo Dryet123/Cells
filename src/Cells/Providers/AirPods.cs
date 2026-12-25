@@ -9,9 +9,6 @@ namespace Cells.Providers;
 // takes the strongest nearby signal.
 sealed class AirPods : IProvider
 {
-    static readonly string[] Names = ["airpods", "beats", "powerbeats"];
-    const short MinRssi = -65;
-
     BluetoothLEAdvertisementWatcher? watcher;
     byte[]? last;
     short lastRssi;
@@ -22,7 +19,7 @@ sealed class AirPods : IProvider
 
     public void Poll(PollContext ctx)
     {
-        var pods = Bluetooth.ConnectedDevices.FirstOrDefault(d => Names.Any(n => d.Name.Contains(n, StringComparison.OrdinalIgnoreCase)));
+        var pods = Bluetooth.ConnectedDevices.FirstOrDefault(d => AppleAdvert.Matches(d.Name));
         if (pods.Key == null)
         {
             Stop();
@@ -35,16 +32,7 @@ sealed class AirPods : IProvider
         ctx.Note($"  {pods.Name} advert={PollContext.Hex(data, 27)}");
         if (data == null) return;
 
-        bool flip = (data[5] & 0x20) == 0;
-        int hi = data[6] >> 4, lo = data[6] & 0x0F, chargingBits = data[7] >> 4, box = data[7] & 0x0F;
-        int left = flip ? hi : lo, right = flip ? lo : hi;
-        bool leftCharging = (chargingBits & (flip ? 2 : 1)) != 0, rightCharging = (chargingBits & (flip ? 1 : 2)) != 0;
-
-        static string Part(string label, int v) => v <= 10 ? $"{label} {v * 10}" : "";
-        var buds = new[] { left, right }.Where(v => v <= 10).ToList();
-        if (buds.Count == 0) return;
-        var detail = string.Join("  ", new[] { Part("L", left), Part("R", right), Part("Case", box) }.Where(s => s.Length > 0));
-        ctx.Replace(new Reading(pods.Key, pods.Name, DeviceKind.Earbuds, buds.Min() * 10, leftCharging || rightCharging, detail));
+        if (AppleAdvert.Read(data, pods.Key, pods.Name) is { } reading) ctx.Replace(reading);
     }
 
     void Start()
@@ -74,13 +62,13 @@ sealed class AirPods : IProvider
 
     void OnReceived(BluetoothLEAdvertisementWatcher sender, BluetoothLEAdvertisementReceivedEventArgs args)
     {
-        if (args.RawSignalStrengthInDBm < MinRssi) return;
+        if (args.RawSignalStrengthInDBm < AppleAdvert.MinRssi) return;
         foreach (var m in args.Advertisement.ManufacturerData)
         {
-            if (m.CompanyId != 0x004C || m.Data.Length < 9) continue;
+            if (m.CompanyId != AppleAdvert.Company || m.Data.Length < 9) continue;
             var data = new byte[m.Data.Length];
             DataReader.FromBuffer(m.Data).ReadBytes(data);
-            if (data[0] != 0x07) continue;
+            if (data[0] != AppleAdvert.Proximity) continue;
             lock (gate)
             {
                 bool fresh = DateTime.Now - lastAt > TimeSpan.FromSeconds(10);
