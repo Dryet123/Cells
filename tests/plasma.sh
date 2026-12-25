@@ -71,6 +71,8 @@ fi
 
 # Inside the Wayland session.
 export QT_QPA_PLATFORM=wayland
+# Services started over D-Bus, like the activity manager, have to find the screen too.
+dbus-update-activation-environment WAYLAND_DISPLAY QT_QPA_PLATFORM
 "$PACKAGE/cells" daemon &
 plasmashell --no-respawn &
 
