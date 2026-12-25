@@ -101,10 +101,12 @@ jobs:
 
       - name: Press OK in the real dialog
         run: |
-          pacman -S --noconfirm --needed kwin spectacle
+          pacman -S --noconfirm --needed kwin
+          # A container may not run programs that ask for extra capabilities; kwin does well without its one.
+          setcap -r "$(command -v kwin_wayland)"
           useradd -m tester
-          mkdir -p shots; chown -R tester .
-          runuser -u tester -- env GITHUB_ACTIONS=true bash tests/plasma.sh cells-linux "$PWD/shots"
+          chown -R tester .
+          runuser -u tester -- env GITHUB_ACTIONS=true bash tests/plasma.sh cells-linux
 
   release:
     if: github.ref_type == 'tag'
