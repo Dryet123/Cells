@@ -1,9 +1,10 @@
 name: Release
 
-# Pushing a tag like v1.2.0 builds the Windows exe and the Linux archive and publishes them as a GitHub release.
-# Nothing is published unless both builds succeed.
+# Every push to master builds and tests both versions. A tag like v1.2.0 also publishes them as a GitHub release,
+# unless something failed.
 on:
   push:
+    branches: [master]
     tags: ["v*"]
 
 permissions:
@@ -22,7 +23,7 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = if ("${{ github.ref_type }}" -eq "tag") { "${{ github.ref_name }}".TrimStart("v") } else { "0.0.0" }
           dotnet publish src/Cells -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:DebugType=none -p:Version=$version -o out
@@ -45,11 +46,19 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang zlib1g-dev
-          bash publish-linux.sh --aot --version="${GITHUB_REF_NAME#v}"
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version=${GITHUB_REF_NAME#v}; fi
+          bash publish-linux.sh --aot --version="$version"
           mv publish/linux cells-linux
           tar -czf cells-linux-x64.tar.gz cells-linux
 
-      # There are no devices here, but the service has to start, answer commands and leave cleanly.
+      - name: Read virtual devices
+        run: |
+          sudo apt-get install -y "linux-modules-extra-$(uname -r)"
+          sudo modprobe uhid
+          sudo python3 tests/virtual-devices.py cells-linux/cells
+
+      # The service has to start, answer commands and leave cleanly.
       - name: Start the service
         run: |
           export CELLS_DATA_DIR=$RUNNER_TEMP/cells
@@ -70,6 +79,7 @@ jobs:
           path: cells-linux-x64.tar.gz
 
   release:
+    if: github.ref_type == 'tag'
     needs: [windows, linux]
     runs-on: ubuntu-latest
     steps:

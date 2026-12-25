@@ -44,6 +44,7 @@ public static class Log
             lock (gate)
             {
                 if (!seen.Add(ex.GetType().Name + ex.Message + ex.StackTrace?.Split('\n')[0])) return;
+                if (OperatingSystem.IsLinux()) Console.Error.WriteLine(ex);
                 File.AppendAllText(Path.Combine(AppPaths.DataDir, "errors.log"), $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {ex}\n\n");
             }
         }

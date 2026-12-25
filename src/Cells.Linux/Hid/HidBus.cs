@@ -62,7 +62,7 @@ public static partial class HidBus
             var usb = SysFs.UsbDevice(device);
             var number = SysFs.Text(Path.Combine(Path.GetDirectoryName(device)!, "bInterfaceNumber"));
 
-            return ReportDescriptor.Parse(File.ReadAllBytes(Path.Combine(device, "report_descriptor"))).Select(c => new HidInfo
+            return ReportDescriptor.Parse(SysFs.Bytes(Path.Combine(device, "report_descriptor"))).Select(c => new HidInfo
             {
                 Path = node,
                 Vid = vid,

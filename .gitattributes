@@ -1,3 +1,4 @@
 # These run on Linux, where a CR at the end of a line breaks them.
 *.sh text eol=lf
 linux/** text eol=lf
+tests/** text eol=lf
