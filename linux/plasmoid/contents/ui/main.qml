@@ -43,6 +43,20 @@ PlasmoidItem {
     Service {
         id: service
         fast: root.expanded
+        onSnapshotChanged: Qt.callLater(root.sendCommands)
+    }
+
+    // What the settings dialog left for the service.
+    readonly property string commands: Plasmoid.configuration.commands
+    onCommandsChanged: Qt.callLater(sendCommands)
+    Component.onCompleted: Qt.callLater(sendCommands)
+
+    function sendCommands() {
+        if (!commands || !service.snapshot)
+            return;
+        const list = JSON.parse(commands);
+        Plasmoid.configuration.commands = "";
+        service.sendAll(list);
     }
 
     Colors {
@@ -127,7 +141,7 @@ PlasmoidItem {
                     return "NO ACCESS TO " + blocked + " MORE, ADD THE UDEV RULE";
                 return root.inPanel && rows.length > 0 ? "CLICK A DEVICE TO SHOW OR HIDE IT ON HOVER" : "";
             }
-            onRowClicked: device => service.send("card", device.key)
+            onRowClicked: device => service.send("card", device.key, device.onCard ? "off" : "on")
             onRowMenu: (device, item, x, y) => {
                 menu.device = device;
                 menu.visualParent = item;
@@ -146,7 +160,7 @@ PlasmoidItem {
                 visible: root.inPanel
                 checkable: true
                 checked: menu.device?.onCard ?? false
-                onClicked: service.send("card", menu.device.key)
+                onClicked: service.send("card", menu.device.key, menu.device.onCard ? "off" : "on")
             }
             PlasmaExtras.MenuItem {
                 text: "Show level in panel icon"

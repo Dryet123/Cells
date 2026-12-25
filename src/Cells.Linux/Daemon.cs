@@ -189,6 +189,10 @@ sealed class Daemon
                 return Change(() => settings.Hidden.Remove(key));
             case ["card", var key]:
                 return Change(() => { if (!settings.CardHidden.Remove(key)) settings.CardHidden.Add(key); });
+            case ["card", var key, "on"]:
+                return Change(() => settings.CardHidden.Remove(key));
+            case ["card", var key, "off"]:
+                return Change(() => { if (!settings.CardHidden.Contains(key)) settings.CardHidden.Add(key); });
             case ["low", var text] when int.TryParse(text, out int level) && level is >= 0 and <= 95:
                 return Change(() => settings.LowAlert = level);
             case ["full", "on" or "off"]:

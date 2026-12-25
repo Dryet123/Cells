@@ -9,5 +9,7 @@
     <!-- logo, lowest or device -->
     <entry name="icon" type="String"><default>logo</default></entry>
     <entry name="iconDevice" type="String"><default></default></entry>
+    <!-- Changes for the service made in the settings dialog, a JSON list of commands. The widget sends and clears it. -->
+    <entry name="commands" type="String"><default></default></entry>
   </group>
 </kcfg>

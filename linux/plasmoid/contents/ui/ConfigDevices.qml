@@ -13,43 +13,32 @@ KCM.SimpleKCM {
     property string cfg_iconDefault
     property string cfg_iconDevice
     property string cfg_iconDeviceDefault
+    property string cfg_commands
+    property string cfg_commandsDefault
 
-    // Edits by device key: { name, listed, onCard }, sent when the dialog is applied.
+    // Edits by device key: { name, listed, onCard }. They reach the service the same way as in ConfigGeneral.
     property var edits: ({})
     // The list as it was when the page opened, so a poll doesn't rebuild the fields while someone types.
     property var devices: []
-    signal configurationChanged()
 
     function edit(key, field, value) {
         edits[key] = Object.assign(edits[key] ?? {}, { [field]: value });
-        configurationChanged();
-    }
-
-    function saveConfig() {
         const commands = [];
-        for (const d of devices) {
-            const e = edits[d.key] ?? {};
-            if (e.name !== undefined && e.name !== d.name)
-                commands.push(["rename", d.key, e.name]);
-            if (e.listed !== undefined && e.listed === d.hidden)
-                commands.push([e.listed ? "unhide" : "hide", d.key]);
-            if (e.onCard !== undefined && e.onCard !== d.onCard)
-                commands.push(["card", d.key]);
+        for (const [device, e] of Object.entries(edits)) {
+            if (e.name !== undefined)
+                commands.push(["rename", device, e.name]);
+            if (e.listed !== undefined)
+                commands.push([e.listed ? "unhide" : "hide", device]);
+            if (e.onCard !== undefined)
+                commands.push(["card", device, e.onCard ? "on" : "off"]);
         }
-        // What was just saved is the new starting point for the next Apply.
-        for (const d of devices) {
-            const e = edits[d.key] ?? {};
-            if (e.name !== undefined) d.name = e.name;
-            if (e.listed !== undefined) d.hidden = !e.listed;
-            if (e.onCard !== undefined) d.onCard = e.onCard;
-        }
-        edits = {};
-        service.sendAll(commands);
+        cfg_commands = JSON.stringify(commands);
     }
 
     Service {
         id: service
-        onSnapshotChanged: if (page.devices.length === 0) page.devices = devices.map(d => Object.assign({}, d))
+        // From the snapshot itself: this runs before the "devices" property derived from it is updated.
+        onSnapshotChanged: if (page.devices.length === 0) page.devices = (snapshot?.devices ?? []).map(d => Object.assign({}, d))
     }
 
     ColumnLayout {

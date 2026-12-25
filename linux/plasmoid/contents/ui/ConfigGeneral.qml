@@ -12,29 +12,44 @@ KCM.SimpleKCM {
     property string cfg_iconDefault
     property string cfg_iconDevice
     property string cfg_iconDeviceDefault
+    property string cfg_commands
+    property string cfg_commandsDefault
 
-    // Alerts and the interval belong to the service, which every Cells widget shares.
-    property bool edited: false
-    signal configurationChanged()
+    // Alerts and the interval belong to the service, which every Cells widget shares. Changes travel to it through
+    // the widget: Plasma closes this dialog before saving, and anything started from here would die with it.
+    property var edits: ({})
 
-    function touch() {
-        edited = true;
-        configurationChanged();
+    function edit(command, value) {
+        edits[command] = value;
+        cfg_commands = JSON.stringify(Object.keys(edits).map(c => [c, edits[c]]));
     }
 
-    function saveConfig() {
-        if (!edited)
-            return;
-        edited = false;
-        service.sendAll([["low", low.currentValue], ["full", full.checked ? "on" : "off"], ["interval", interval.currentValue]]);
-    }
-
+    // Goes by the snapshot itself: this runs before properties derived from it, like service.running, are updated.
     function load() {
-        if (edited || !service.running)
+        const s = service.snapshot;
+        if (!s)
             return;
-        low.currentIndex = low.indexOfValue(service.snapshot.lowAlert);
-        full.checked = service.snapshot.fullAlert;
-        interval.currentIndex = interval.indexOfValue(service.snapshot.pollSeconds);
+        icon.offer(s.devices.filter(d => !d.hidden));
+        if (edits.low === undefined)
+            low.show(s.lowAlert);
+        if (edits.full === undefined)
+            full.checked = s.fullAlert;
+        if (edits.interval === undefined)
+            interval.show(s.pollSeconds);
+    }
+
+    component Choice: QQC2.ComboBox {
+        property var values: []
+        property var label: value => String(value)
+
+        model: values.map(label)
+
+        // A value set from the command line may not be among the presets.
+        function show(value) {
+            if (!values.includes(value))
+                values = values.concat(value).sort((a, b) => a - b);
+            currentIndex = values.indexOf(value);
+        }
     }
 
     Service {
@@ -58,24 +73,35 @@ KCM.SimpleKCM {
 
         QQC2.ComboBox {
             id: icon
+            // Values are "logo", "lowest" or "device:<key>".
+            property var choices: [
+                { text: "App logo", value: "logo" },
+                { text: "Lowest charge", value: "lowest" }
+            ]
+
             Kirigami.FormData.label: "Panel icon:"
             textRole: "text"
             valueRole: "value"
-            // Values are "logo", "lowest" or "device:<key>".
-            model: [
-                { text: "App logo", value: "logo" },
-                { text: "Lowest charge", value: "lowest" }
-            ].concat(service.visibleDevices.map(d => ({ text: d.name, value: "device:" + d.key })))
-            onModelChanged: pick()
+            model: choices
             Component.onCompleted: pick()
             onActivated: {
-                const device = currentValue.startsWith("device:");
-                page.cfg_iconDevice = device ? currentValue.slice(7) : "";
-                page.cfg_icon = device ? "device" : currentValue;
+                const value = currentValue;
+                const device = value.startsWith("device:");
+                page.cfg_iconDevice = device ? value.slice(7) : "";
+                page.cfg_icon = device ? "device" : value;
             }
 
             function pick() {
                 currentIndex = indexOfValue(page.cfg_icon === "device" ? "device:" + page.cfg_iconDevice : page.cfg_icon);
+            }
+
+            // Leaves the list alone while it says the same, so a poll doesn't disturb an open popup.
+            function offer(devices) {
+                const next = choices.slice(0, 2).concat(devices.map(d => ({ text: d.name, value: "device:" + d.key })));
+                if (JSON.stringify(next) === JSON.stringify(choices))
+                    return;
+                choices = next;
+                pick();
             }
         }
 
@@ -83,34 +109,32 @@ KCM.SimpleKCM {
             Kirigami.FormData.isSection: true
         }
 
-        QQC2.ComboBox {
+        Choice {
             id: low
-            Kirigami.FormData.label: "Low battery alert:"
+            objectName: "low"
             enabled: service.running
-            textRole: "text"
-            valueRole: "value"
-            model: [0, 10, 15, 20, 30].map(v => ({ text: v === 0 ? "Off" : "At " + v + "%", value: v }))
-            onActivated: page.touch()
+            Kirigami.FormData.label: "Low battery alert:"
+            values: [0, 10, 15, 20, 30]
+            label: value => value === 0 ? "Off" : "At " + value + "%"
+            onActivated: index => page.edit("low", values[index])
         }
 
         QQC2.CheckBox {
             id: full
+            objectName: "full"
             enabled: service.running
             text: "Notify when charged"
-            onToggled: page.touch()
+            onToggled: page.edit("full", checked ? "on" : "off")
         }
 
-        QQC2.ComboBox {
+        Choice {
             id: interval
-            Kirigami.FormData.label: "Check every:"
+            objectName: "interval"
             enabled: service.running
-            textRole: "text"
-            valueRole: "value"
-            model: [10, 30, 60, 120, 300, 600, 900, 1800].map(v => ({
-                text: v < 60 ? v + " seconds" : v === 60 ? "Minute" : v / 60 + " minutes",
-                value: v
-            }))
-            onActivated: page.touch()
+            Kirigami.FormData.label: "Check every:"
+            values: [10, 30, 60, 120, 300, 600, 900, 1800]
+            label: value => value === 60 ? "Minute" : value % 60 === 0 ? value / 60 + " minutes" : value + " seconds"
+            onActivated: index => page.edit("interval", values[index])
         }
 
         QQC2.Label {

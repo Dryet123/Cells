@@ -82,9 +82,33 @@ jobs:
           name: linux
           path: cells-linux-x64.tar.gz
 
+  plasma:
+    needs: linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+
+      - name: Save settings in Plasma
+        run: |
+          pacman -Syu --noconfirm --needed plasma-desktop plasma5support qt6-declarative kirigami kcmutils ttf-liberation
+          tar -xzf cells-linux-x64.tar.gz
+          bash tests/settings.sh cells-linux
+
+      - name: Press OK in the real dialog
+        run: |
+          pacman -S --noconfirm --needed kwin spectacle
+          useradd -m tester
+          mkdir -p shots; chown -R tester .
+          runuser -u tester -- env GITHUB_ACTIONS=true bash tests/plasma.sh cells-linux "$PWD/shots"
+
   release:
     if: github.ref_type == 'tag'
-    needs: [windows, linux]
+    needs: [windows, linux, plasma]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

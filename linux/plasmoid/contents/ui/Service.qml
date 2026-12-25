@@ -31,10 +31,9 @@ Item {
             shell.connectSource(command(args));
     }
 
-    // For the settings dialog: it closes right after saving, so the commands must not depend on it staying alive.
     function sendAll(list) {
         if (snapshot && list.length > 0)
-            shell.connectSource("setsid -f sh -c " + quote(list.map(command).join("; ")) + " >/dev/null 2>&1");
+            shell.connectSource(list.map(args => command(args)).join("; "));
     }
 
     function saveReport() {

@@ -25,7 +25,7 @@ public static partial class AppPaths
     {
         var dir = Environment.GetEnvironmentVariable("CELLS_DATA_DIR");
         if (string.IsNullOrWhiteSpace(dir))
-            dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), OperatingSystem.IsWindows() ? "Cells" : "cells");
+            dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify), OperatingSystem.IsWindows() ? "Cells" : "cells");
         Directory.CreateDirectory(dir);
         return dir;
     }

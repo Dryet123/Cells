@@ -10,7 +10,7 @@ const string help = """
       cells scan                 write a device report and print it
       cells rename KEY NAME      show another name, empty to go back
       cells hide KEY             leave a device out of the list, "unhide" to undo
-      cells card KEY             show or hide a device in the hover card
+      cells card KEY on|off      show or hide a device in the hover card
       cells forget KEY           drop a device that is gone
       cells low PERCENT          low battery notification, 0 to turn it off
       cells full on|off          notification when a device is charged
