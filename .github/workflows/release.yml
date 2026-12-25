@@ -1,6 +1,7 @@
 name: Release
 
-# Pushing a tag like v1.2.0 builds a self-contained exe and publishes it as a GitHub release.
+# Pushing a tag like v1.2.0 builds the Windows exe and the Linux archive and publishes them as a GitHub release.
+# Nothing is published unless both builds succeed.
 on:
   push:
     tags: ["v*"]
@@ -9,7 +10,7 @@ permissions:
   contents: write
 
 jobs:
-  release:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,13 +26,63 @@ jobs:
           dotnet publish src/Cells -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:DebugType=none -p:Version=$version -o out
-          New-Item -ItemType Directory dist | Out-Null
-          Copy-Item out/Cells.exe dist/Cells.exe
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/Cells.exe
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang zlib1g-dev
+          bash publish-linux.sh --aot --version="${GITHUB_REF_NAME#v}"
+          mv publish/linux cells-linux
+          tar -czf cells-linux-x64.tar.gz cells-linux
+
+      # There are no devices here, but the service has to start, answer commands and leave cleanly.
+      - name: Start the service
+        run: |
+          export CELLS_DATA_DIR=$RUNNER_TEMP/cells
+          cells-linux/cells daemon &
+          sleep 5
+          cells-linux/cells
+          cells-linux/cells low 15
+          cells-linux/cells scan
+          grep -q '"lowAlert":15' "$CELLS_DATA_DIR/run/state.json"
+          kill -TERM $!
+          wait $!
+          test ! -e "$CELLS_DATA_DIR/run/state.json"
+          cat "$CELLS_DATA_DIR/errors.log" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: cells-linux-x64.tar.gz
+
+  release:
+    needs: [windows, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Publish release
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/Cells.exe `
-            --title "Cells ${{ github.ref_name }}" --notes-file .github/release-notes.md
+          gh release create "$GITHUB_REF_NAME" dist/Cells.exe dist/cells-linux-x64.tar.gz \
+            --title "Cells $GITHUB_REF_NAME" --notes-file .github/release-notes.md

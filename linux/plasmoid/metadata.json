@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Category": "System Information",
+        "Description": "Battery levels of wireless devices",
+        "Icon": "cells",
+        "Id": "io.github.dryet123.cells",
+        "Name": "Cells",
+        "Version": "1.0.0",
+        "Website": "https://github.com/Dryet123/Cells"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

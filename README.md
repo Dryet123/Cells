@@ -1,6 +1,6 @@
 # Cells
 
-Cells is a small Windows tray app that shows the battery level of every wireless device it can find: headsets, mice, keyboards, gamepads, earbuds and the laptop battery itself. It talks to the devices directly over HID and Bluetooth, so no vendor software (Synapse, G Hub, iCUE, SteelSeries GG) needs to be running. The look is borrowed from Teenage Engineering hardware: a flat light grey body, black hairlines, numbered channels with one bright colour each, and level meters drawn as rows of ticks.
+Cells is a small tray app for Windows, and a widget for KDE Plasma 6 on Linux, that shows the battery level of every wireless device it can find: headsets, mice, keyboards, gamepads, earbuds and the laptop battery itself. It talks to the devices directly over HID and Bluetooth, so no vendor software (Synapse, G Hub, iCUE, SteelSeries GG) needs to be running. The look is borrowed from Teenage Engineering hardware: a flat light grey body, black hairlines, numbered channels with one bright colour each, and level meters drawn as rows of ticks.
 
 ## Using it
 
@@ -15,6 +15,8 @@ A notification appears once when a device drops to the low battery level (20% by
 Windows 11 puts new tray icons behind the arrow. Drag the icon from there onto the taskbar to keep it visible.
 
 ## Supported devices
+
+The table describes the Windows app. The vendor protocols are the same code on Linux; what differs there is listed under [Linux](#linux-kde-plasma-6).
 
 | Source | Devices | How the level is read | Checked on real hardware |
 | --- | --- | --- | --- |
@@ -48,6 +50,29 @@ Vendor apps can hold the same receiver. If a device appears in Synapse or G Hub 
 
 Releases are a single `Cells.exe`. Started from anywhere outside its install folder it offers to install itself for the current Windows user, without admin rights: it copies itself to `%LOCALAPPDATA%\Programs\Cells`, adds a Start menu shortcut, starts with Windows in the tray and appears in Settings > Apps, where it can be uninstalled like any other program. Just run it keeps it portable. Settings and remembered devices live in `%LOCALAPPDATA%\Cells`.
 
+## Linux (KDE Plasma 6)
+
+On Linux Cells is a background service that reads the devices and a Plasma widget that shows them. Unpack `cells-linux-x64.tar.gz` from the release and run:
+
+```bash
+./cells-linux/install.sh
+```
+
+Then right-click the panel or the desktop, choose Add Widgets and pick Cells. On a panel or in the system tray it is an icon: hover it for the card, click it to choose which devices the card lists. On the desktop it is the list itself and can be resized freely. The panel icon can show a level instead of the logo; that, the theme, the alerts and device names are in the widget settings.
+
+Everything goes into the home folder except one udev rule, for which the script asks for sudo. Without the rule only root can talk to USB receivers, so Cells would be left with Bluetooth devices and whatever the kernel reads by itself. The rule opens the listed vendors' HID devices to programs run by the user who is logged in, keyboards of those vendors included; `--no-udev` skips it. `install.sh --uninstall` removes everything.
+
+Where the levels come from, besides the vendor protocols:
+
+| Source | How the level is read |
+| --- | --- |
+| Laptop battery | `/sys/class/power_supply`; a UPS is not shown |
+| Bluetooth | BlueZ. Some headsets only report over HFP, and BlueZ then needs PipeWire or PulseAudio to pass the level on |
+| AirPods and Beats | a 4 second scan every two minutes while a pair is connected |
+| Xbox, Nintendo and other gamepads, generic HID | the kernel driver, if it reports a battery. For Xbox pads that means xone or xpadneo |
+
+`cells` in a terminal lists the devices, `cells scan` writes the device report, and `cells --help` shows the rest. HID collections marked `no access` in the report are missing from the udev rule: add the vendor id to `/etc/udev/rules.d/70-cells.rules`. The log is in `journalctl --user -u cells` and `~/.local/share/cells/errors.log`.
+
 ## Building
 
 Needs the .NET 10 SDK on Windows 10 2004 or later.
@@ -60,9 +85,18 @@ dotnet build src/Cells
 
 The `CELLS_DATA_DIR` environment variable points the app at another data folder. A copy started that way runs next to the installed one and never touches autostart, which is how changes are tested without disturbing the real install.
 
+The Linux version is built on Linux with the same SDK. `--aot` makes it smaller and lighter, and needs clang and the zlib headers:
+
+```bash
+bash publish-linux.sh
+publish/linux/install.sh
+```
+
 ## Code layout
 
 `Hid` holds a thin P/Invoke layer over hid.dll: enumeration with collection usages and report lengths, feature reports, and overlapped reads with timeouts. Every reader in `Providers` implements one protocol family and adds readings to a shared poll; `DeviceMonitor` runs them on a background thread, merges the results into the remembered device list and keeps devices that went quiet with their last level. `UI` contains the hand-drawn list used by both the widget and the tray card, the tray icon on Shell_NotifyIcon version 4 (which is what makes a custom hover card possible), the menus and the dialogs.
+
+`src/Cells.Linux` compiles the vendor protocols and the device list from `src/Cells` and replaces what is under them: `Hid` works on hidraw nodes and splits their report descriptors into collections the way Windows does, `Providers` reads BlueZ and the kernel. The daemon writes `$XDG_RUNTIME_DIR/cells/state.json` after every poll; the widget in `linux/plasmoid` only reads that file and sends commands through the `cells` program.
 
 ## Credits
 

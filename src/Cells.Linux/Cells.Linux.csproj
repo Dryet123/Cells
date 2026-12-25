@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifiers>linux-x64;linux-arm64</RuntimeIdentifiers>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>Cells</RootNamespace>
+    <AssemblyName>cells</AssemblyName>
+    <Version>1.0.0</Version>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <IsAotCompatible>true</IsAotCompatible>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Vendor protocols and the device list are the same files the Windows app is built from. -->
+  <ItemGroup>
+    <Compile Include="../Cells/Core/Alerts.cs;../Cells/Core/AppPaths.cs;../Cells/Core/CellsJson.cs;../Cells/Core/DeviceMonitor.cs;../Cells/Core/Models.cs;../Cells/Core/Scan.cs;../Cells/Core/Settings.cs" LinkBase="Core" />
+    <Compile Include="../Cells/Hid/HidInfo.cs" LinkBase="Hid" />
+    <Compile Include="../Cells/Providers/AppleAdvert.cs;../Cells/Providers/Compx.cs;../Cells/Providers/Corsair.cs;../Cells/Providers/Glorious.cs;../Cells/Providers/HyperX.cs;../Cells/Providers/Logitech.cs;../Cells/Providers/Mchose.cs;../Cells/Providers/PlayStation.cs;../Cells/Providers/Provider.cs;../Cells/Providers/Query.cs;../Cells/Providers/Razer.cs;../Cells/Providers/RazerHeadsets.cs;../Cells/Providers/SteelSeries.cs" LinkBase="Providers" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>linux</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,21 @@
+# Lets the user sitting at the computer talk to the receivers Cells knows, without root.
+# The file has to sort before 73-seat-late.rules, which turns the uaccess tag into a permission.
+
+ACTION=="remove", GOTO="cells_end"
+SUBSYSTEM!="hidraw", GOTO="cells_end"
+
+# Sony, Logitech, Razer, SteelSeries, Corsair
+ATTRS{idVendor}=="054c|046d|1532|1038|1b1c", TAG+="uaccess"
+# HyperX (HP and Kingston)
+ATTRS{idVendor}=="03f0|0951", TAG+="uaccess"
+# Glorious, Hitscan, G-Wolves, WLMouse
+ATTRS{idVendor}=="258a|3770|33e4|36a7", TAG+="uaccess"
+# MCHOSE
+ATTRS{idVendor}=="5253|3837", TAG+="uaccess"
+# Compx, Areson and their rebrands. If yours has another vendor id, add it here.
+ATTRS{idVendor}=="25a7|3554|373b|1d57", TAG+="uaccess"
+
+# The same vendors over Bluetooth, where the id is only in the name of the HID device
+KERNELS=="0005:054C:*|0005:046D:*|0005:1532:*", TAG+="uaccess"
+
+LABEL="cells_end"

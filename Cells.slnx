@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Cells/Cells.csproj" />
+    <Project Path="src/Cells.Linux/Cells.Linux.csproj" />
   </Folder>
 </Solution>

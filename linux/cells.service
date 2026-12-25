@@ -1,0 +1,14 @@
+[Unit]
+Description=Cells, battery levels of wireless devices
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/cells daemon
+Restart=on-failure
+RestartSec=5
+RuntimeDirectory=cells
+RuntimeDirectoryMode=0700
+
+[Install]
+WantedBy=graphical-session.target
