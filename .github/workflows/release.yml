@@ -60,7 +60,7 @@ jobs:
             echo "::error::No uhid in kernel $(uname -r): $(grep -E 'CONFIG_(UHID|HIDRAW|HID_BATTERY_STRENGTH)\b' /boot/config-$(uname -r) | tr '\n' ' ')"
             exit 1
           fi
-          sudo python3 tests/virtual-devices.py cells-linux/cells
+          sudo --preserve-env=GITHUB_ACTIONS python3 tests/virtual-devices.py cells-linux/cells
 
       # The service has to start, answer commands and leave cleanly.
       - name: Start the service
